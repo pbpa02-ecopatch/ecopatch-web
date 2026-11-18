@@ -13,6 +13,7 @@ from main import views as main_views
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', include('main.urls')),
+    path('api/', include('api.urls')),
     path('accounts/', include('allauth.urls')),
     # TODO: masing-masing PIC menambahkan include() untuk app-nya sendiri:
     path('smart-care/', include('smart_care.urls')),
