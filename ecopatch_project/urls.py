@@ -14,6 +14,8 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('', include('main.urls')),
     path('accounts/', include('allauth.urls')),
+    # REST API untuk aplikasi mobile; tiap PIC mendaftarkan route app-nya di ecopatch_project/api_urls.py
+    path('api/', include('ecopatch_project.api_urls')),
     # TODO: masing-masing PIC menambahkan include() untuk app-nya sendiri:
     path('smart-care/', include('smart_care.urls')),
     path('plants/', include('plant_library.urls')),

@@ -70,6 +70,10 @@ INSTALLED_APPS = [
     'allauth.socialaccount',
     'allauth.socialaccount.providers.google',
 
+    # REST API untuk aplikasi mobile (Flutter): Django REST Framework + token auth
+    'rest_framework',
+    'rest_framework.authtoken',
+
     # Local apps
     'main',
     'plant_library',
@@ -214,6 +218,20 @@ if os.environ.get('BEHIND_HTTPS_PROXY', 'False').strip().lower() in {'true', '1'
     SECURE_HSTS_SECONDS = int(os.environ.get('SECURE_HSTS_SECONDS', '3600'))
     SECURE_HSTS_INCLUDE_SUBDOMAINS = os.environ.get('SECURE_HSTS_INCLUDE_SUBDOMAINS', 'False').lower() == 'true'
     SECURE_HSTS_PRELOAD = os.environ.get('SECURE_HSTS_PRELOAD', 'False').lower() == 'true'
+
+# ---- REST API (aplikasi mobile) --------------------------------------------------------------------------------
+# Web memakai sesi + CSRF; mobile memakai token (`Authorization: Token <token>`). Keduanya tidak dicampur:
+# API hanya menerima TokenAuthentication, jadi cookie sesi browser tidak pernah dianggap login di /api/.
+# Endpoint privat wajib login (IsAuthenticated); endpoint publik menimpa izin ini di view-nya.
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': ['rest_framework.authentication.TokenAuthentication'],
+    'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
+    'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
+    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'PAGE_SIZE': 20,
+    # Batas percobaan login/daftar per alamat IP, supaya tebak-password lewat API tidak murah.
+    'DEFAULT_THROTTLE_RATES': {'login': '20/min', 'register': '10/min'},
+}
 
 # Auth redirects
 LOGIN_URL = 'main:login'
