@@ -7,5 +7,6 @@ from django.urls import include, path
 
 urlpatterns = [
     path('auth/', include('main.api.urls')),
+    path('', include('plant_library.api.urls')),
     path('', include('smart_care.api.urls')),
 ]
