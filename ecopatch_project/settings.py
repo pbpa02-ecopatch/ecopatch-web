@@ -82,7 +82,6 @@ INSTALLED_APPS = [
     'smart_care',
     'garden_journal',
     'seed_exchange',
-    'api',
 ]
 
 MIDDLEWARE = [
@@ -280,15 +279,13 @@ EMAIL_BACKEND = (
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER or 'EcoPatch <noreply@ecopatch.local>')
 
 # ---- REST API untuk aplikasi mobile ---------------------------------------------------------------------------
-# Aplikasi Flutter memakai token DRF (header `Authorization: Token <token>`), bukan cookie sesi web.
+# Web memakai sesi + CSRF; mobile memakai token (`Authorization: Token <token>`). Keduanya tidak dicampur:
+# API hanya menerima TokenAuthentication, jadi cookie sesi browser tidak pernah dianggap login di /api/.
+# Endpoint privat wajib login (IsAuthenticated); endpoint publik menimpa izin ini di view-nya.
 REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework.authentication.TokenAuthentication',
-        'rest_framework.authentication.SessionAuthentication',
-    ],
-    'DEFAULT_PERMISSION_CLASSES': [
-        'rest_framework.permissions.IsAuthenticatedOrReadOnly',
-    ],
+    'DEFAULT_AUTHENTICATION_CLASSES': ['rest_framework.authentication.TokenAuthentication'],
+    'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
+    'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20,
     # Batas percobaan login/daftar per alamat IP, supaya tebak-password lewat API tidak murah.
