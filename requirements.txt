@@ -5,4 +5,5 @@ python-dotenv
 whitenoise
 Pillow
 django-allauth[socialaccount]~=65.20
-djangorestframework~=3.16
+djangorestframework~=3.18
+django-cors-headers~=4.9
