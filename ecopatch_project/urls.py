@@ -13,6 +13,7 @@ from main import views as main_views
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('', include('main.urls')),
+    path('api/', include('api.urls')),
     path('accounts/', include('allauth.urls')),
     # REST API untuk aplikasi mobile; tiap PIC mendaftarkan route app-nya di ecopatch_project/api_urls.py
     path('api/', include('ecopatch_project.api_urls')),

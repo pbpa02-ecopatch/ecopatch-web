@@ -71,6 +71,7 @@ INSTALLED_APPS = [
     'allauth.socialaccount.providers.google',
 
     # REST API untuk aplikasi mobile (Flutter): Django REST Framework + token auth
+    'corsheaders',
     'rest_framework',
     'rest_framework.authtoken',
 
@@ -81,6 +82,7 @@ INSTALLED_APPS = [
     'smart_care',
     'garden_journal',
     'seed_exchange',
+    'api',
 ]
 
 MIDDLEWARE = [
@@ -88,6 +90,7 @@ MIDDLEWARE = [
     'main.security.SecurityHeadersMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
@@ -220,18 +223,7 @@ if os.environ.get('BEHIND_HTTPS_PROXY', 'False').strip().lower() in {'true', '1'
     SECURE_HSTS_PRELOAD = os.environ.get('SECURE_HSTS_PRELOAD', 'False').lower() == 'true'
 
 # ---- REST API (aplikasi mobile) --------------------------------------------------------------------------------
-# Web memakai sesi + CSRF; mobile memakai token (`Authorization: Token <token>`). Keduanya tidak dicampur:
-# API hanya menerima TokenAuthentication, jadi cookie sesi browser tidak pernah dianggap login di /api/.
-# Endpoint privat wajib login (IsAuthenticated); endpoint publik menimpa izin ini di view-nya.
-REST_FRAMEWORK = {
-    'DEFAULT_AUTHENTICATION_CLASSES': ['rest_framework.authentication.TokenAuthentication'],
-    'DEFAULT_PERMISSION_CLASSES': ['rest_framework.permissions.IsAuthenticated'],
-    'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
-    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
-    'PAGE_SIZE': 20,
-    # Batas percobaan login/daftar per alamat IP, supaya tebak-password lewat API tidak murah.
-    'DEFAULT_THROTTLE_RATES': {'login': '20/min', 'register': '10/min'},
-}
+# Web memakai sesi + CSRF; mobile memakai token (`Authorization: Token <token>`).
 
 # Auth redirects
 LOGIN_URL = 'main:login'
@@ -286,3 +278,24 @@ EMAIL_BACKEND = (
     'django.core.mail.backends.smtp.EmailBackend' if EMAIL_HOST else 'django.core.mail.backends.console.EmailBackend'
 )
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', EMAIL_HOST_USER or 'EcoPatch <noreply@ecopatch.local>')
+
+# ---- REST API untuk aplikasi mobile ---------------------------------------------------------------------------
+# Aplikasi Flutter memakai token DRF (header `Authorization: Token <token>`), bukan cookie sesi web.
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'rest_framework.authentication.TokenAuthentication',
+        'rest_framework.authentication.SessionAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticatedOrReadOnly',
+    ],
+    'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
+    'PAGE_SIZE': 20,
+    # Batas percobaan login/daftar per alamat IP, supaya tebak-password lewat API tidak murah.
+    'DEFAULT_THROTTLE_RATES': {'login': '20/min', 'register': '10/min'},
+}
+
+# Aplikasi native tidak butuh CORS, tetapi Flutter web (flutter run -d chrome) membutuhkannya saat development.
+CORS_ALLOW_ALL_ORIGINS = os.environ.get('CORS_ALLOW_ALL_ORIGINS', 'True' if DEBUG else 'False') == 'True'
+CORS_ALLOWED_ORIGINS = [origin for origin in os.environ.get('CORS_ALLOWED_ORIGINS', '').split(',') if origin]
+
