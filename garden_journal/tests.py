@@ -320,3 +320,131 @@ class EcoPatchCascadeJournalTests(TestCase):
         self.patch1.delete()
 
         self.assertFalse(os.path.exists(file_path))
+
+class GardenJournalAPITests(TestCase):
+    def setUp(self):
+        from datetime import timedelta
+        from rest_framework.authtoken.models import Token
+        from rest_framework.test import APIClient
+
+        self.user = User.objects.create_user(username="azizah_api", password="password123")
+        self.other_user = User.objects.create_user(username="other_api", password="password123")
+        self.api = APIClient()
+        self.api.credentials(HTTP_AUTHORIZATION=f"Token {Token.objects.create(user=self.user).key}")
+        self.other_api = APIClient()
+        self.other_api.credentials(HTTP_AUTHORIZATION=f"Token {Token.objects.create(user=self.other_user).key}")
+        self.guest_api = APIClient()
+
+        self.journal = GardenJournal.objects.create(
+            user=self.user,
+            title="Catatan API 1",
+            date=date.today(),
+            notes="Tes API",
+            plant_condition="healthy",
+            plant_name="Monstera",
+            ecopatch_name="Ruang Tamu",
+            cover_pattern="leaves",
+            plant_height=25.0,
+        )
+        self.older_journal = GardenJournal.objects.create(
+            user=self.user,
+            title="Catatan API Lama",
+            date=date.today() - timedelta(days=5),
+            notes="Tes sorting",
+            plant_condition="flowering",
+            plant_name="Anggrek",
+            ecopatch_name="Teras",
+            cover_pattern="flowers",
+            plant_height=15.0,
+        )
+
+    def test_api_list_requires_auth(self):
+        res = self.guest_api.get("/api/journals/")
+        self.assertEqual(res.status_code, 401)
+
+    def test_api_list_own_journals(self):
+        res = self.api.get("/api/journals/")
+        self.assertEqual(res.status_code, 200)
+        data = res.json()
+        self.assertEqual(data["count"], 2)
+        self.assertEqual(len(data["results"]), 2)
+
+    def test_api_create_journal_and_validation(self):
+        payload = {
+            "title": "Catatan Baru Flutter",
+            "date": str(date.today()),
+            "notes": "Ditulis dari aplikasi Flutter",
+            "plant_condition": "flowering",
+            "plant_name": "Mawar",
+            "ecopatch_name": "Taman Depan",
+            "cover_pattern": "flowers",
+            "plant_height": 18.0,
+        }
+        res = self.api.post("/api/journals/", data=payload, format="json")
+        self.assertEqual(res.status_code, 201)
+        data = res.json()
+        self.assertEqual(data["title"], "Catatan Baru Flutter")
+        self.assertEqual(data["username"], "azizah_api")
+        self.assertTrue(GardenJournal.objects.filter(title="Catatan Baru Flutter", user=self.user).exists())
+
+        # Tinggi negatif harus ditolak
+        bad_payload = dict(payload, plant_height=-3.0)
+        bad_res = self.api.post("/api/journals/", data=bad_payload, format="json")
+        self.assertEqual(bad_res.status_code, 400)
+
+    def test_api_rejects_oversized_image(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        big_file = SimpleUploadedFile(
+            "big.jpg",
+            b"\xff\xd8\xff" + b"0" * (5 * 1024 * 1024 + 10),
+            content_type="image/jpeg",
+        )
+        res = self.api.post(
+            "/api/journals/",
+            data={
+                "title": "Foto Kebesaran",
+                "date": str(date.today()),
+                "notes": "Cek batas 5MB",
+                "plant_name": "Melati",
+                "image": big_file,
+            },
+            format="multipart",
+        )
+        self.assertEqual(res.status_code, 400)
+
+    def test_api_detail_and_isolation(self):
+        url = f"/api/journals/{self.journal.pk}/"
+        res = self.api.get(url)
+        self.assertEqual(res.status_code, 200)
+        self.assertEqual(res.json()["title"], "Catatan API 1")
+
+        # User lain tidak bisa akses (404)
+        res_other = self.other_api.get(url)
+        self.assertEqual(res_other.status_code, 404)
+
+    def test_api_update_and_delete_journal(self):
+        url = f"/api/journals/{self.journal.pk}/"
+        res = self.api.patch(url, data={"title": "Judul Diedit"}, format="json")
+        self.assertEqual(res.status_code, 200)
+        self.journal.refresh_from_db()
+        self.assertEqual(self.journal.title, "Judul Diedit")
+
+        res_del = self.api.delete(url)
+        self.assertEqual(res_del.status_code, 204)
+        self.assertFalse(GardenJournal.objects.filter(pk=self.journal.pk).exists())
+
+    def test_api_plant_books_summary_and_sorting(self):
+        res_newest = self.api.get("/api/journals/books/?sort=newest")
+        self.assertEqual(res_newest.status_code, 200)
+        data = res_newest.json()
+        self.assertEqual(data["status"], "success")
+        self.assertEqual(data["total_books"], 2)
+        self.assertEqual(data["books"][0]["plant_name"], "Monstera")
+
+        res_oldest = self.api.get("/api/journals/books/?sort=oldest")
+        self.assertEqual(res_oldest.status_code, 200)
+        self.assertEqual(res_oldest.json()["books"][0]["plant_name"], "Anggrek")
+
+        res_az = self.api.get("/api/journals/books/?sort=a_z")
+        self.assertEqual(res_az.json()["books"][0]["plant_name"], "Anggrek")
