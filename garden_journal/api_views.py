@@ -102,8 +102,47 @@ def garden_journal_plant_books_api(request):
     else:
         plants_data.sort(key=lambda b: (b["latest_date"] or "", b["plant_name"].lower()), reverse=True)
 
+    from my_ecopatch.models import EcoPatch, PatchPlant
+
+    ecopatch_names = list(
+        EcoPatch.objects.filter(owner=request.user)
+        .order_by("name")
+        .values_list("name", flat=True)
+    )
+    has_ecopatch = len(ecopatch_names) > 0
+    patch_plants = (
+        PatchPlant.objects.filter(patch__owner=request.user)
+        .exclude(status=PatchPlant.Status.REMOVED)
+        .select_related("plant", "patch")
+        .order_by("patch__name", "id")
+    )
+    user_plants = []
+    seen_plants = set()
+    has_planned_plants = False
+    for pp in patch_plants:
+        p_name = (pp.plant.name if pp.plant_id else pp.plant_name).strip()
+        if not p_name:
+            continue
+        if pp.status == PatchPlant.Status.PLANNED:
+            has_planned_plants = True
+        key = (p_name.lower(), pp.patch_id)
+        if key in seen_plants:
+            continue
+        seen_plants.add(key)
+        user_plants.append({
+            "plant_name": p_name,
+            "ecopatch_id": pp.patch_id,
+            "ecopatch_name": pp.patch.name,
+            "status": pp.status,
+        })
+
     return Response({
         "status": "success",
         "total_books": len(plants_data),
         "books": plants_data,
+        "has_ecopatch": has_ecopatch,
+        "ecopatch_names": ecopatch_names,
+        "has_user_plants": len(user_plants) > 0,
+        "has_planned_plants": has_planned_plants,
+        "user_plants": user_plants,
     })

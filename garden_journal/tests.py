@@ -448,3 +448,47 @@ class GardenJournalAPITests(TestCase):
 
         res_az = self.api.get("/api/journals/books/?sort=a_z")
         self.assertEqual(res_az.json()["books"][0]["plant_name"], "Anggrek")
+
+    def test_api_books_ecopatch_and_user_plants_flags(self):
+        from my_ecopatch.models import EcoPatch, PatchPlant
+        from plant_library.models import Plant
+
+        res_empty = self.other_api.get("/api/journals/books/")
+        self.assertEqual(res_empty.status_code, 200)
+        data_empty = res_empty.json()
+        self.assertFalse(data_empty["has_ecopatch"])
+        self.assertFalse(data_empty["has_user_plants"])
+        self.assertFalse(data_empty["has_planned_plants"])
+        self.assertEqual(data_empty["user_plants"], [])
+
+        plant = Plant.objects.create(
+            name="Belimbing Wuluh",
+            scientific_name="Averrhoa bilimbi",
+            category="fruit_container",
+            sunlight="full",
+            watering="moderate",
+            difficulty="easy",
+            indoor_outdoor="outdoor",
+            space_requirement="terrace",
+        )
+        patch = EcoPatch.objects.create(
+            owner=self.other_user,
+            name="Teras",
+            space_type="terrace",
+            city="Jakarta",
+        )
+        PatchPlant.objects.create(
+            patch=patch,
+            plant=plant,
+            status="planned",
+        )
+
+        res_ready = self.other_api.get("/api/journals/books/")
+        self.assertEqual(res_ready.status_code, 200)
+        data_ready = res_ready.json()
+        self.assertTrue(data_ready["has_ecopatch"])
+        self.assertTrue(data_ready["has_user_plants"])
+        self.assertTrue(data_ready["has_planned_plants"])
+        self.assertEqual(len(data_ready["user_plants"]), 1)
+        self.assertEqual(data_ready["user_plants"][0]["plant_name"], "Belimbing Wuluh")
+        self.assertEqual(data_ready["user_plants"][0]["status"], "planned")
