@@ -448,3 +448,75 @@ class GardenJournalAPITests(TestCase):
 
         res_az = self.api.get("/api/journals/books/?sort=a_z")
         self.assertEqual(res_az.json()["books"][0]["plant_name"], "Anggrek")
+
+    def test_api_books_ecopatch_and_user_plants_flags(self):
+        from my_ecopatch.models import EcoPatch, PatchPlant
+        from plant_library.models import Plant
+
+        res_empty = self.other_api.get("/api/journals/books/")
+        self.assertEqual(res_empty.status_code, 200)
+        data_empty = res_empty.json()
+        self.assertFalse(data_empty["has_ecopatch"])
+        self.assertFalse(data_empty["has_user_plants"])
+        self.assertFalse(data_empty["has_planned_plants"])
+        self.assertEqual(data_empty["user_plants"], [])
+
+        plant = Plant.objects.create(
+            name="Belimbing Wuluh",
+            scientific_name="Averrhoa bilimbi",
+            category="fruit_container",
+            sunlight="full",
+            watering="moderate",
+            difficulty="easy",
+            indoor_outdoor="outdoor",
+            space_requirement="terrace",
+        )
+        patch = EcoPatch.objects.create(
+            owner=self.other_user,
+            name="Teras",
+            space_type="terrace",
+            city="Jakarta",
+        )
+        PatchPlant.objects.create(
+            patch=patch,
+            plant=plant,
+            status="planned",
+        )
+
+        res_ready = self.other_api.get("/api/journals/books/")
+        self.assertEqual(res_ready.status_code, 200)
+        data_ready = res_ready.json()
+        self.assertTrue(data_ready["has_ecopatch"])
+        self.assertTrue(data_ready["has_user_plants"])
+        self.assertTrue(data_ready["has_planned_plants"])
+        self.assertEqual(len(data_ready["user_plants"]), 1)
+        self.assertEqual(data_ready["user_plants"][0]["plant_name"], "Belimbing Wuluh")
+        self.assertEqual(data_ready["user_plants"][0]["status"], "planned")
+
+    def test_api_delete_ecopatch_cascades_journals(self):
+        from my_ecopatch.models import EcoPatch
+
+        patch = EcoPatch.objects.create(
+            owner=self.other_user,
+            name="Kebun Hapus",
+            space_type="balcony",
+            city="Jakarta",
+        )
+        res = self.other_api.post(
+            "/api/journals/",
+            data={
+                "plant_name": "Bayam Hijau",
+                "ecopatch_name": "Kebun Hapus",
+                "title": "Catatan Sebelum Hapus",
+                "date": str(date.today()),
+                "notes": "Harus ikut terhapus",
+                "plant_condition": "healthy",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201)
+        journal_id = res.json()["id"]
+        self.assertTrue(GardenJournal.objects.filter(pk=journal_id, ecopatch=patch).exists())
+
+        patch.delete()
+        self.assertFalse(GardenJournal.objects.filter(pk=journal_id).exists())

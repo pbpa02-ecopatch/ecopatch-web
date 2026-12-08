@@ -69,10 +69,26 @@ def garden_journal_plant_books_api(request):
     journals = GardenJournal.objects.filter(user=request.user)
 
     plants_data = []
-    plant_names = journals.values_list("plant_name", flat=True).distinct()
+    book_pairs = (
+        journals.order_by()
+        .values_list("plant_name", "ecopatch_name")
+        .distinct()
+    )
+    seen_book_keys = set()
 
-    for p_name in plant_names:
-        p_entries = journals.filter(plant_name=p_name).order_by("-date", "-created_at")
+    for p_name, ep_name in book_pairs:
+        clean_name = (p_name or "").strip()
+        clean_patch = (ep_name or "").strip()
+        if not clean_name:
+            continue
+        book_key = (clean_name.lower(), clean_patch.lower())
+        if book_key in seen_book_keys:
+            continue
+        seen_book_keys.add(book_key)
+        p_entries = journals.filter(
+            plant_name__iexact=clean_name,
+            ecopatch_name__iexact=clean_patch,
+        ).order_by("-date", "-created_at")
         latest = p_entries.first()
         total_entries = p_entries.count()
         image_url = None
@@ -102,8 +118,47 @@ def garden_journal_plant_books_api(request):
     else:
         plants_data.sort(key=lambda b: (b["latest_date"] or "", b["plant_name"].lower()), reverse=True)
 
+    from my_ecopatch.models import EcoPatch, PatchPlant
+
+    ecopatch_names = list(
+        EcoPatch.objects.filter(owner=request.user)
+        .order_by("name")
+        .values_list("name", flat=True)
+    )
+    has_ecopatch = len(ecopatch_names) > 0
+    patch_plants = (
+        PatchPlant.objects.filter(patch__owner=request.user)
+        .exclude(status=PatchPlant.Status.REMOVED)
+        .select_related("plant", "patch")
+        .order_by("patch__name", "id")
+    )
+    user_plants = []
+    seen_plants = set()
+    has_planned_plants = False
+    for pp in patch_plants:
+        p_name = (pp.plant.name if pp.plant_id else pp.plant_name).strip()
+        if not p_name:
+            continue
+        if pp.status == PatchPlant.Status.PLANNED:
+            has_planned_plants = True
+        key = (p_name.lower(), pp.patch_id)
+        if key in seen_plants:
+            continue
+        seen_plants.add(key)
+        user_plants.append({
+            "plant_name": p_name,
+            "ecopatch_id": pp.patch_id,
+            "ecopatch_name": pp.patch.name,
+            "status": pp.status,
+        })
+
     return Response({
         "status": "success",
         "total_books": len(plants_data),
         "books": plants_data,
+        "has_ecopatch": has_ecopatch,
+        "ecopatch_names": ecopatch_names,
+        "has_user_plants": len(user_plants) > 0,
+        "has_planned_plants": has_planned_plants,
+        "user_plants": user_plants,
     })

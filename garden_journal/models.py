@@ -1,4 +1,4 @@
-from django.db.models.signals import post_delete
+from django.db.models.signals import post_delete, pre_delete
 from django.dispatch import receiver
 from django.contrib.auth.models import User
 from django.db import models
@@ -132,3 +132,14 @@ class GardenJournal(models.Model):
 def auto_delete_journal_photo_on_delete(sender, instance, **kwargs):
     if instance.image:
         instance.image.delete(save=False)
+
+
+@receiver(pre_delete, sender="my_ecopatch.EcoPatch")
+def delete_legacy_named_journals_on_ecopatch_delete(sender, instance, **kwargs):
+    """Pastikan catatan lama yang belum terhubung FK ecopatch ikut terhapus saat EcoPatch dihapus."""
+    if instance.owner_id and instance.name:
+        GardenJournal.objects.filter(
+            user_id=instance.owner_id,
+            ecopatch__isnull=True,
+            ecopatch_name__iexact=instance.name.strip(),
+        ).delete()
