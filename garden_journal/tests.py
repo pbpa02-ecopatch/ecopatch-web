@@ -492,3 +492,31 @@ class GardenJournalAPITests(TestCase):
         self.assertEqual(len(data_ready["user_plants"]), 1)
         self.assertEqual(data_ready["user_plants"][0]["plant_name"], "Belimbing Wuluh")
         self.assertEqual(data_ready["user_plants"][0]["status"], "planned")
+
+    def test_api_delete_ecopatch_cascades_journals(self):
+        from my_ecopatch.models import EcoPatch
+
+        patch = EcoPatch.objects.create(
+            owner=self.other_user,
+            name="Kebun Hapus",
+            space_type="balcony",
+            city="Jakarta",
+        )
+        res = self.other_api.post(
+            "/api/journals/",
+            data={
+                "plant_name": "Bayam Hijau",
+                "ecopatch_name": "Kebun Hapus",
+                "title": "Catatan Sebelum Hapus",
+                "date": str(date.today()),
+                "notes": "Harus ikut terhapus",
+                "plant_condition": "healthy",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201)
+        journal_id = res.json()["id"]
+        self.assertTrue(GardenJournal.objects.filter(pk=journal_id, ecopatch=patch).exists())
+
+        patch.delete()
+        self.assertFalse(GardenJournal.objects.filter(pk=journal_id).exists())
