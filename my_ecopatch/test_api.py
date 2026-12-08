@@ -5,6 +5,7 @@ from rest_framework.test import APITestCase
 
 from main.models import Profile
 from my_ecopatch.models import EcoPatch
+from plant_library.models import Plant
 
 
 class EcoPatchListAPITest(APITestCase):
@@ -59,3 +60,38 @@ class EcoPatchListAPITest(APITestCase):
         self.assertEqual(self.client.patch(detail, {'name': 'Ubah'}, format='json').status_code, 404)
         self.assertEqual(self.client.delete(detail).status_code, 404)
         self.assertTrue(EcoPatch.objects.filter(pk=patch.pk, name='Pribadi').exists())
+
+
+    def test_manage_plants_and_reject_requests_from_another_owner(self):
+        users = get_user_model().objects
+        owner = users.create_user(username='plant-owner')
+        other = users.create_user(username='not-plant-owner')
+        patch = EcoPatch.objects.create(owner=owner, name='Balkon', space_type='balcony')
+        plant = Plant.objects.create(name='Bayam')
+        url = reverse('api_patch_plant_list', args=[patch.pk])
+        data = {'plant': plant.pk, 'quantity': 2, 'status': 'planned', 'planted_at': '2026-12-08'}
+
+        self.client.force_authenticate(user=other)
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.post(url, data, format='json').status_code, 404)
+
+        self.client.force_authenticate(user=owner)
+        self.assertEqual(self.client.post(url, {**data, 'quantity': 0}, format='json').status_code, 400)
+        self.assertEqual(self.client.post(url, {**data, 'plant': None}, format='json').status_code, 400)
+        created = self.client.post(url, data, format='json')
+        self.assertEqual(created.status_code, 201)
+        self.assertEqual(created.data['plant_name'], 'Bayam')
+        listing = self.client.get(url)
+        self.assertEqual(listing.data['results'][0]['quantity'], 2)
+
+        detail = reverse('api_patch_plant_detail', args=[created.data['id']])
+        self.client.force_authenticate(user=other)
+        self.assertEqual(self.client.patch(detail, {'status': 'growing'}, format='json').status_code, 404)
+        self.assertEqual(self.client.delete(detail).status_code, 404)
+
+        self.client.force_authenticate(user=owner)
+        self.assertEqual(self.client.patch(detail, {'status': 'invalid'}, format='json').status_code, 400)
+        updated = self.client.patch(detail, {'status': 'growing'}, format='json')
+        self.assertEqual(updated.data['status'], 'growing')
+        self.assertEqual(self.client.delete(detail).status_code, 204)
+        self.assertEqual(self.client.get(url).data['count'], 0)
