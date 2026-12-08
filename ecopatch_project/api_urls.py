@@ -11,4 +11,5 @@ urlpatterns = [
     path('', include('plant_library.api.urls')),
     path('', include('seed_exchange.api.urls')),
     path('', include('smart_care.api.urls')),
+    path('', include('my_ecopatch.api.urls')),
 ]
