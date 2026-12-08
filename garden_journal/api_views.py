@@ -69,10 +69,22 @@ def garden_journal_plant_books_api(request):
     journals = GardenJournal.objects.filter(user=request.user)
 
     plants_data = []
-    plant_names = journals.values_list("plant_name", flat=True).distinct()
+    plant_names = (
+        journals.order_by()
+        .values_list("plant_name", flat=True)
+        .distinct()
+    )
+    seen_book_names = set()
 
     for p_name in plant_names:
-        p_entries = journals.filter(plant_name=p_name).order_by("-date", "-created_at")
+        clean_name = (p_name or "").strip()
+        if not clean_name:
+            continue
+        lower_name = clean_name.lower()
+        if lower_name in seen_book_names:
+            continue
+        seen_book_names.add(lower_name)
+        p_entries = journals.filter(plant_name__iexact=clean_name).order_by("-date", "-created_at")
         latest = p_entries.first()
         total_entries = p_entries.count()
         image_url = None
