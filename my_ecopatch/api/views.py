@@ -1,6 +1,6 @@
 from functools import cached_property
 
-from django.db.models import Case, Max, Q, Sum, Value, When
+from django.db.models import Case, Count, Max, Q, Sum, Value, When
 from django.shortcuts import get_object_or_404
 from rest_framework.generics import DestroyAPIView, ListCreateAPIView, RetrieveUpdateDestroyAPIView, UpdateAPIView
 from rest_framework.permissions import IsAuthenticated
@@ -16,6 +16,10 @@ class OwnedPatchMixin:
 
     def get_queryset(self):
         return EcoPatch.objects.filter(owner=self.request.user).annotate(
+            **{
+                f'status_{status.value}': Count('plants', filter=Q(plants__status=status))
+                for status in PatchPlant.Status
+            },
             plant_count=Sum('plants__quantity', default=0),
             growing_count=Sum(
                 'plants__quantity', filter=Q(plants__status=PatchPlant.Status.GROWING), default=0,
