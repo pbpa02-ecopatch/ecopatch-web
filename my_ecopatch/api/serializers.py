@@ -5,9 +5,16 @@ from plant_library.models import Plant
 
 
 class EcoPatchSerializer(serializers.ModelSerializer):
+    plant_count = serializers.IntegerField(read_only=True)
+    growing_count = serializers.IntegerField(read_only=True)
+    stage = serializers.SerializerMethodField()
+
+    def get_stage(self, patch):
+        return ('bare', 'seed', 'sprout', 'grow', 'harvest')[getattr(patch, 'stage_rank', 0) or 0]
+
     class Meta:
         model = EcoPatch
-        fields = ('id', 'name', 'space_type', 'size_m2', 'sunlight', 'city', 'goal')
+        fields = ('id', 'name', 'space_type', 'size_m2', 'sunlight', 'city', 'goal', 'plant_count', 'growing_count', 'stage')
         read_only_fields = ('id', 'city')
 
 

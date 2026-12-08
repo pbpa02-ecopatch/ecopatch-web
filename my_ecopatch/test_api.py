@@ -4,7 +4,7 @@ from rest_framework.authtoken.models import Token
 from rest_framework.test import APITestCase
 
 from main.models import Profile
-from my_ecopatch.models import EcoPatch
+from my_ecopatch.models import EcoPatch, PatchPlant
 from plant_library.models import Plant
 
 
@@ -95,3 +95,21 @@ class EcoPatchListAPITest(APITestCase):
         self.assertEqual(updated.data['status'], 'growing')
         self.assertEqual(self.client.delete(detail).status_code, 204)
         self.assertEqual(self.client.get(url).data['count'], 0)
+
+    def test_hero_counts_quantities_and_uses_most_advanced_stage(self):
+        owner = get_user_model().objects.create_user(username='hero-owner')
+        patch = EcoPatch.objects.create(owner=owner, name='Balkon', space_type='balcony')
+        empty = EcoPatch.objects.create(owner=owner, name='Teras', space_type='terrace')
+        plant = Plant.objects.create(name='Cabai')
+        PatchPlant.objects.create(patch=patch, plant=plant, quantity=3, status='growing')
+        PatchPlant.objects.create(patch=patch, plant=plant, quantity=2, status='harvested')
+        self.client.force_authenticate(user=owner)
+
+        response = self.client.get(reverse('api_ecopatch_list'))
+        self.assertEqual(response.status_code, 200)
+        rows = {row['id']: row for row in response.data['results']}
+        self.assertEqual(rows[patch.pk]['plant_count'], 5)
+        self.assertEqual(rows[patch.pk]['growing_count'], 3)
+        self.assertEqual(rows[patch.pk]['stage'], 'harvest')
+        self.assertEqual(rows[empty.pk]['plant_count'], 0)
+        self.assertEqual(rows[empty.pk]['stage'], 'bare')

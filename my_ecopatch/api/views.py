@@ -1,5 +1,6 @@
 from functools import cached_property
 
+from django.db.models import Case, Max, Q, Sum, Value, When
 from django.shortcuts import get_object_or_404
 from rest_framework.generics import DestroyAPIView, ListCreateAPIView, RetrieveUpdateDestroyAPIView, UpdateAPIView
 from rest_framework.permissions import IsAuthenticated
@@ -14,7 +15,19 @@ class OwnedPatchMixin:
     serializer_class = EcoPatchSerializer
 
     def get_queryset(self):
-        return EcoPatch.objects.filter(owner=self.request.user).order_by('-created_at', '-pk')
+        return EcoPatch.objects.filter(owner=self.request.user).annotate(
+            plant_count=Sum('plants__quantity', default=0),
+            growing_count=Sum(
+                'plants__quantity', filter=Q(plants__status=PatchPlant.Status.GROWING), default=0,
+            ),
+            stage_rank=Max(Case(
+                When(plants__status=PatchPlant.Status.HARVESTED, then=Value(4)),
+                When(plants__status=PatchPlant.Status.GROWING, then=Value(3)),
+                When(plants__status=PatchPlant.Status.PLANTED, then=Value(2)),
+                When(plants__status=PatchPlant.Status.PLANNED, then=Value(1)),
+                default=Value(0),
+            )),
+        ).order_by('-created_at', '-pk')
 
     def profile_city(self):
         profile = getattr(self.request.user, 'profile', None)
