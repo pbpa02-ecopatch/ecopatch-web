@@ -7,3 +7,5 @@ Pillow
 django-allauth[socialaccount]~=65.20
 djangorestframework~=3.18
 django-cors-headers~=4.9
+google-auth~=2.0
+requests
