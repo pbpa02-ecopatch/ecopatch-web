@@ -384,6 +384,7 @@ python manage.py runserver
 Lalu buka <http://127.0.0.1:8000/>.
 
 - **Login with Google** butuh `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` di `.env`. Tanpa keduanya, login biasa tetap jalan.
+- **Login with Google untuk aplikasi mobile** memakai `POST /api/auth/google/` (menerima ID token Google). Audience token diperiksa terhadap `GOOGLE_CLIENT_ID` yang sama, jadi Web client ID itu juga yang dipakai aplikasi sebagai `serverClientId`.
 - **Email "Lupa password":** kosongkan `EMAIL_HOST` saat development, maka emailnya tercetak di terminal.
 - **Contoh data Garden Journal (opsional):** `python manage.py seed_journal --username <username>`
 - **Menjalankan test:** `python manage.py test` untuk semua modul, atau `python manage.py test smart_care` untuk satu modul.

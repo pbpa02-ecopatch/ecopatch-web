@@ -289,7 +289,7 @@ REST_FRAMEWORK = {
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20,
     # Batas percobaan login/daftar per alamat IP, supaya tebak-password lewat API tidak murah.
-    'DEFAULT_THROTTLE_RATES': {'login': '20/min', 'register': '10/min'},
+    'DEFAULT_THROTTLE_RATES': {'login': '20/min', 'register': '10/min', 'google': '20/min'},
 }
 
 # Aplikasi native tidak butuh CORS, tetapi Flutter web (flutter run -d chrome) membutuhkannya saat development.
