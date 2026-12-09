@@ -288,8 +288,22 @@ REST_FRAMEWORK = {
     'DEFAULT_RENDERER_CLASSES': ['rest_framework.renderers.JSONRenderer'],
     'DEFAULT_PAGINATION_CLASS': 'rest_framework.pagination.PageNumberPagination',
     'PAGE_SIZE': 20,
-    # Batas percobaan login/daftar per alamat IP, supaya tebak-password lewat API tidak murah.
-    'DEFAULT_THROTTLE_RATES': {'login': '20/min', 'register': '10/min', 'google': '20/min'},
+    # Dua lapis batas permintaan. Lapis umum: `anon` per alamat IP dan `user` per akun, cukup longgar untuk
+    # pemakaian normal tetapi menahan skrip yang menyedot API. Lapis ketat: login/daftar/google (view-nya memakai
+    # ScopedRateThrottle sendiri), supaya tebak-password lewat API tidak murah.
+    'DEFAULT_THROTTLE_CLASSES': [
+        'rest_framework.throttling.AnonRateThrottle',
+        'rest_framework.throttling.UserRateThrottle',
+    ],
+    'DEFAULT_THROTTLE_RATES': {
+        'anon': '120/min',
+        'user': '600/min',
+        'login': '20/min',
+        'register': '10/min',
+        'google': '20/min',
+    },
+    # Semua error API (termasuk 429 dan 500) berbentuk JSON seragam, lihat main/api/exceptions.py.
+    'EXCEPTION_HANDLER': 'main.api.exceptions.api_exception_handler',
 }
 
 # Aplikasi native tidak butuh CORS, tetapi Flutter web (flutter run -d chrome) membutuhkannya saat development.
