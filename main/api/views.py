@@ -6,6 +6,7 @@ mengikuti konvensi API: 400 dengan `{"field": ["pesan"]}`.
 """
 from django.conf import settings
 from django.contrib.auth import authenticate
+from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.authtoken.models import Token
 from rest_framework.permissions import AllowAny
@@ -15,6 +16,7 @@ from rest_framework.views import APIView
 
 from main.auth_forms import RegisterForm
 from main.forms import BioForm, ContactForm, UserForm
+from main.api import docs
 from main.google_auth import GoogleAuthError, user_for_claims, verify_id_token
 from main.models import Profile
 
@@ -49,6 +51,7 @@ def auth_response(user, http_status=status.HTTP_200_OK):
     return Response({'token': token.key, 'user': user_payload(user)}, status=http_status)
 
 
+@extend_schema(request=docs.RegisterRequest, responses={201: docs.AuthResponse}, summary='Daftar akun baru', auth=[])
 class RegisterView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
@@ -74,6 +77,7 @@ class RegisterView(APIView):
         return auth_response(form.save(), status.HTTP_201_CREATED)
 
 
+@extend_schema(request=docs.LoginRequest, responses={200: docs.AuthResponse}, summary='Masuk dengan username dan password', auth=[])
 class LoginView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [ScopedRateThrottle]
@@ -93,6 +97,12 @@ class LoginView(APIView):
         return auth_response(user)
 
 
+@extend_schema(
+    request=docs.GoogleLoginRequest,
+    responses={200: docs.AuthResponse, 201: docs.AuthResponse},
+    summary='Masuk atau daftar dengan Google',
+    auth=[],
+)
 class GoogleLoginView(APIView):
     """Masuk atau daftar dengan Google dari app: terima ID token Google, kembalikan token DRF seperti login biasa."""
 
@@ -129,9 +139,15 @@ class MeView(APIView):
     BIO_FIELDS = ('city', 'bio')
     CONTACT_FIELDS = ('whatsapp', 'instagram')
 
+    @extend_schema(responses=docs.UserPayload, summary='Akun dan profil yang sedang masuk')
     def get(self, request):
         return Response(user_payload(request.user))
 
+    @extend_schema(
+        request=docs.ProfileUpdateRequest,
+        responses=docs.UserPayload,
+        summary='Ubah akun dan profil (hanya kolom yang dikirim yang berubah)',
+    )
     def patch(self, request):
         user = request.user
         profile, _ = Profile.objects.get_or_create(user=user)

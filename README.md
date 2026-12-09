@@ -385,6 +385,7 @@ Lalu buka <http://127.0.0.1:8000/>.
 
 - **Login with Google** butuh `GOOGLE_CLIENT_ID` dan `GOOGLE_CLIENT_SECRET` di `.env`. Tanpa keduanya, login biasa tetap jalan.
 - **Login with Google untuk aplikasi mobile** memakai `POST /api/auth/google/` (menerima ID token Google). Audience token diperiksa terhadap `GOOGLE_CLIENT_ID` yang sama, jadi Web client ID itu juga yang dipakai aplikasi sebagai `serverClientId`.
+- **Dokumentasi REST API** dibuat otomatis (OpenAPI 3): Swagger UI di `/api/docs/`, Redoc di `/api/redoc/`, skema mentah di `/api/schema/`. API dibatasi 120 permintaan/menit per IP (anonim) dan 600/menit per akun, dengan batas lebih ketat untuk login, daftar, dan Google. Semua error API berbentuk JSON (`{"detail": "..."}`, atau `{"field": ["pesan"]}` untuk validasi), termasuk 429 dan 500.
 - **Email "Lupa password":** kosongkan `EMAIL_HOST` saat development, maka emailnya tercetak di terminal.
 - **Contoh data Garden Journal (opsional):** `python manage.py seed_journal --username <username>`
 - **Menjalankan test:** `python manage.py test` untuk semua modul, atau `python manage.py test smart_care` untuk satu modul.
