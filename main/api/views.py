@@ -4,6 +4,7 @@ Mobile memakai token DRF, bukan sesi. Aturan validasi memakai ulang form web (Re
 ContactForm), jadi akun dan profil dari app mengikuti aturan yang sama dengan situs. Bentuk error validasi
 mengikuti konvensi API: 400 dengan `{"field": ["pesan"]}`.
 """
+from django.conf import settings
 from django.contrib.auth import authenticate
 from rest_framework import status
 from rest_framework.authtoken.models import Token
@@ -14,6 +15,7 @@ from rest_framework.views import APIView
 
 from main.auth_forms import RegisterForm
 from main.forms import BioForm, ContactForm, UserForm
+from main.google_auth import GoogleAuthError, user_for_claims, verify_id_token
 from main.models import Profile
 
 
@@ -89,6 +91,29 @@ class LoginView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
         return auth_response(user)
+
+
+class GoogleLoginView(APIView):
+    """Masuk atau daftar dengan Google dari app: terima ID token Google, kembalikan token DRF seperti login biasa."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = [ScopedRateThrottle]
+    throttle_scope = 'google'
+
+    def post(self, request):
+        if not settings.GOOGLE_CLIENT_ID:
+            return Response(
+                {'non_field_errors': ['Login dengan Google belum diaktifkan di server.']},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+        raw_token = request.data.get('id_token', '')
+        if not isinstance(raw_token, str) or not raw_token.strip():
+            return Response({'id_token': ['Token Google wajib dikirim.']}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            user, created = user_for_claims(verify_id_token(raw_token.strip()))
+        except GoogleAuthError as error:
+            return Response({'non_field_errors': [error.message]}, status=status.HTTP_400_BAD_REQUEST)
+        return auth_response(user, status.HTTP_201_CREATED if created else status.HTTP_200_OK)
 
 
 class LogoutView(APIView):
