@@ -431,6 +431,10 @@ Pengembangan EcoPatch melibatkan beberapa tools berbasis AI untuk implementasi, 
 | ChatGPT / GPT | Percakapan proyek | Penjelasan konsep Django, pembacaan kode, debugging, pengujian, dan penyusunan dokumentasi |
 
 Pemetaan tools per anggota berasal dari laporan tim. Rincian tugas per anggota untuk Claude Code, Codex, Antigravity, dan Figma Agent belum terdokumentasi.
+Codex dipakai Haikal untuk membandingkan implementasi My EcoPatch dengan Flutter, menambahkan API Django dengan pembatasan kepemilikan, dan menyelidiki galat input sebelum deployment. Tes regresi dijalankan sebelum dan sesudah perbaikan di salinan TDD, kemudian suite dijalankan kembali pada branch integrasi. Hasil audit lokal tidak mencakup verifikasi OAuth atau SMTP produksi.
+
+Contoh instruksi: “coverage harus diatas 90%, perbaiki ini di folder(TDD)”. Saat ada konflik integrasi, validasi konfigurasi produksi dan maintenance mode dari tim dipertahankan bersama. Fokus tampilan tetap pada perbaikan overflow, sesuai arahan untuk mempertahankan desain.
+
 </details>
 
 <details>
