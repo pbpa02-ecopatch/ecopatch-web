@@ -9,3 +9,4 @@ djangorestframework~=3.18
 django-cors-headers~=4.9
 google-auth~=2.0
 requests
+drf-spectacular~=0.28

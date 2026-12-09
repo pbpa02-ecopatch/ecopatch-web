@@ -74,6 +74,7 @@ INSTALLED_APPS = [
     'corsheaders',
     'rest_framework',
     'rest_framework.authtoken',
+    'drf_spectacular',  # dokumentasi API otomatis (Swagger UI dan Redoc di /api/docs/ dan /api/redoc/)
 
     # Local apps
     'main',
@@ -304,6 +305,20 @@ REST_FRAMEWORK = {
     },
     # Semua error API (termasuk 429 dan 500) berbentuk JSON seragam, lihat main/api/exceptions.py.
     'EXCEPTION_HANDLER': 'main.api.exceptions.api_exception_handler',
+    'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
+}
+
+SPECTACULAR_SETTINGS = {
+    'TITLE': 'EcoPatch API',
+    'DESCRIPTION': (
+        'REST API EcoPatch untuk aplikasi mobile (Flutter): akun dan profil, Plant Library, EcoPatch-ku, '
+        'Smart Care, Garden Journal, dan Seed Exchange. Autentikasi memakai token: kirim header '
+        '`Authorization: Token <token>` (token didapat dari `/api/auth/login/`, `/api/auth/register/`, '
+        'atau `/api/auth/google/`). Error selalu JSON: 400 `{"field": ["pesan"]}`, selain itu `{"detail": "..."}`.'
+    ),
+    'VERSION': '1.0.0',
+    'SERVE_INCLUDE_SCHEMA': False,
+    'COMPONENT_SPLIT_REQUEST': True,
 }
 
 # Aplikasi native tidak butuh CORS, tetapi Flutter web (flutter run -d chrome) membutuhkannya saat development.
